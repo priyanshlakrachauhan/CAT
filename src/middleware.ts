@@ -7,9 +7,18 @@ const AUTH_ROUTES = ['/login', '/signup']
 export async function middleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
 
+  const { pathname } = request.nextUrl
+  const isStaticAsset = pathname.startsWith('/_next/') || pathname.startsWith('/favicon')
+  const isPublic = PUBLIC_ROUTES.some(route => pathname === route || pathname.startsWith('/api/'))
+
+  // If Supabase env vars are not configured, allow all routes (demo mode)
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    return supabaseResponse
+  }
+
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    process.env.NEXT_PUBLIC_SUPABASE_URL,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     {
       cookies: {
         getAll() {
@@ -28,12 +37,7 @@ export async function middleware(request: NextRequest) {
 
   const { data: { user } } = await supabase.auth.getUser()
 
-  const { pathname } = request.nextUrl
-
   // Allow public routes and static assets
-  const isPublic = PUBLIC_ROUTES.some(route => pathname === route || pathname.startsWith('/api/'))
-  const isStaticAsset = pathname.startsWith('/_next/') || pathname.startsWith('/favicon')
-
   if (isStaticAsset || isPublic) {
     // Redirect authenticated users away from auth pages
     if (user && AUTH_ROUTES.includes(pathname)) {
